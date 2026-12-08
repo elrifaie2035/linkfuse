@@ -113,7 +113,7 @@ dls = [subprocess.Popen(["curl", "-s", "--interface", TUN, "-o", "/dev/null", "-
 time.sleep(3)
 
 hz = os.sysconf("SC_CLK_TCK")
-out("  sec  total   " + "  ".join("%6s" % k for k in sorted(ports)) + "   use%  cong(min/avg) srtt  ping avg/max  lost  cpu% softirq% lf-node%")
+out("  sec  total   " + "  ".join("%6s" % k for k in sorted(ports)) + "   use%  cong(min/avg) srtt  ping avg/max  lost  cpu% softirq% lf-node%  ext-loss/used  worst-card-loss")
 rows = []
 prev = (time.time(), rx(TUN), {c["id"]: c for c in stats()}, cpu(), proc_cpu("lf-node"))
 t0 = prev[0]
@@ -140,13 +140,17 @@ while time.time() - t0 < DUR - 4:
     pm = max((p[2] for p in win), default=0)
     lost = (win[-1][1] - win[0][1] + 1 - len(win)) if len(win) > 1 else 0
     use = 100 * sum(per.values()) / nominal if nominal else 0
+    exts = [c for c in now[2].values() if c.get("up") and c.get("iface")]
+    extinfo = "%5.1f%%/%3d%%" % (exts[0].get("loss_pct", 0), exts[0].get("used_pct", 100)) if exts else "      -    "
+    wl = max([c for c in now[2].values() if c.get("up") and not c.get("iface")], key=lambda c: c.get("loss_pct", 0), default=None)
+    worst = "#%d %.1f%%/%d%%" % (wl["id"], wl.get("loss_pct", 0), wl.get("used_pct", 100)) if wl else "-"
     sec = int(now[0] - t0)
     row = dict(sec=sec, total=total, per=per, use=use, cmin=min(congs or [1]), cavg=sum(congs) / len(congs) if congs else 1,
                srtt=sum(srtts) / len(srtts) if srtts else 0, pavg=pa, pmax=pm, lost=lost, cpu=busy, sirq=sirq, nodecpu=nodecpu)
     rows.append(row)
     out("  %3d  %5.0f   " % (sec, total) + "  ".join("%6.0f" % per.get(k, 0) for k in sorted(ports)) +
-        "   %3.0f%%  %4.2f/%4.2f   %4.0f  %4.0f/%5.0f  %4d  %4.0f  %5.1f   %5.0f" %
-        (use, row["cmin"], row["cavg"], row["srtt"], pa, pm, lost, busy, sirq, nodecpu))
+        "   %3.0f%%  %4.2f/%4.2f   %4.0f  %4.0f/%5.0f  %4d  %4.0f  %5.1f   %5.0f    %s  %s" %
+        (use, row["cmin"], row["cavg"], row["srtt"], pa, pm, lost, busy, sirq, nodecpu, extinfo, worst))
     prev = now
 for d in dls:
     d.kill()

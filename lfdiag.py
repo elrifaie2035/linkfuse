@@ -9,7 +9,7 @@ import json, os, re, socket, subprocess, sys, threading, time, urllib.request
 DUR = int(sys.argv[1]) if len(sys.argv) > 1 else 300
 HOST = "fsn1-speed.hetzner.com"
 URL = "https://%s/10GB.bin" % HOST
-STREAMS = 12
+STREAMS = int(sys.argv[2]) if len(sys.argv) > 2 else 12
 CFG = json.load(open("/etc/linkfuse/node.json"))
 TOKEN = CFG["api_token"]
 PORT = CFG.get("api_listen", ":8088").split(":")[-1]
